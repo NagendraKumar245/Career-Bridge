@@ -23,6 +23,7 @@ const Sidebar = ({ isOpen, onClose }) => {
   };
 
   const navItems = [
+    { name: 'Portfolio', to: '/portfolio', icon: User, id: 'sidebar-link-portfolio' },
     {
       name: 'Dashboard',
       to: '/dashboard',

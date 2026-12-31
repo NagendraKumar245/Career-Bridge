@@ -2,12 +2,57 @@ import math
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.extensions import db
-from app.models.job import Job
+from app.models.job import Job, SavedJob
 from app.models.student_profile import StudentProfile
-from app.models.application import Application
+from app.models.application import Application, ApplicationNote
+from datetime import date
 from app.services.job_matcher import calculate_match_score
 
 jobs_bp = Blueprint('jobs', __name__)
+
+@jobs_bp.route('/applications/<int:application_id>/notes', methods=['GET', 'POST'])
+@jwt_required()
+def application_notes(application_id):
+    application = Application.query.filter_by(id=application_id, student_id=int(get_jwt_identity())).first()
+    if not application:
+        return jsonify({'error': 'Application not found'}), 404
+    if request.method == 'POST':
+        data = request.get_json() or {}
+        text = str(data.get('text', '')).strip()
+        reminder = data.get('reminder_date') or None
+        if not text or len(text) > 4000:
+            return jsonify({'error': 'Enter a note of up to 4000 characters'}), 400
+        if reminder:
+            try:
+                date.fromisoformat(reminder)
+            except (ValueError, TypeError):
+                return jsonify({'error': 'Use a valid reminder date'}), 400
+        db.session.add(ApplicationNote(application_id=application_id, text=text, reminder_date=reminder))
+        db.session.commit()
+    notes = ApplicationNote.query.filter_by(application_id=application_id).order_by(ApplicationNote.created_at.desc()).all()
+    return jsonify({'notes': [note.to_dict() for note in notes]})
+
+@jobs_bp.route('/saved', methods=['GET'])
+@jwt_required()
+def saved_jobs():
+    user_id = int(get_jwt_identity())
+    jobs = Job.query.join(SavedJob, SavedJob.job_id == Job.id).filter(SavedJob.user_id == user_id, Job.is_active.is_(True)).all()
+    return jsonify({'jobs': [job.to_dict() for job in jobs]})
+
+@jobs_bp.route('/<int:job_id>/saved', methods=['PUT', 'DELETE'])
+@jwt_required()
+def save_job(job_id):
+    user_id = int(get_jwt_identity())
+    job = Job.query.get(job_id)
+    if not job or not job.is_active:
+        return jsonify({'error': 'Job not found'}), 404
+    saved = db.session.get(SavedJob, (user_id, job_id))
+    if request.method == 'PUT' and not saved:
+        db.session.add(SavedJob(user_id=user_id, job_id=job_id))
+    elif request.method == 'DELETE' and saved:
+        db.session.delete(saved)
+    db.session.commit()
+    return jsonify({'saved': request.method == 'PUT'})
 
 @jobs_bp.route('', methods=['GET'])
 @jobs_bp.route('/', methods=['GET'])
@@ -126,6 +171,11 @@ def update_application_status(application_id):
     application = Application.query.get(application_id)
     if not application:
         return jsonify({'error': 'Application not found'}), 404
+
+    if application.student_id != int(get_jwt_identity()):
+        return jsonify({'error': 'Application not found'}), 404
+    if new_status not in {'applied', 'reviewed', 'interview', 'offered', 'rejected'}:
+        return jsonify({'error': 'Invalid status'}), 400
 
     application.status = new_status
     db.session.commit()

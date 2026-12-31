@@ -18,7 +18,7 @@ import {
   Layers,
   ChevronRight
 } from 'lucide-react';
-import { getJobs, getRecommendations, applyToJob, getApplications, getProfile } from '../services/api';
+import { getJobs, getRecommendations, applyToJob, getApplications, getProfile, getSavedJobs, setJobSaved, getApplicationAssistant } from '../services/api';
 
 const Jobs = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -26,6 +26,13 @@ const Jobs = () => {
   const [jobs, setJobs] = useState([]);
   const [appliedJobIds, setAppliedJobIds] = useState(new Set());
   const [userSkills, setUserSkills] = useState([]);
+  const [savedIds, setSavedIds] = useState(new Set());
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [assistantResult, setAssistantResult] = useState(null);
+  const [assistantError, setAssistantError] = useState('');
+  const [practiceAnswer, setPracticeAnswer] = useState('');
+
 
   // Filter states
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,6 +43,7 @@ const Jobs = () => {
 
   // Modal detail states
   const [selectedJob, setSelectedJob] = useState(null);
+  useEffect(() => { setAssistantResult(null); setAssistantError(''); setPracticeAnswer(''); }, [selectedJob?.id]);
   const [coverLetter, setCoverLetter] = useState('');
   const [isApplying, setIsApplying] = useState(false);
   const [applySuccess, setApplySuccess] = useState(false);
@@ -44,7 +52,8 @@ const Jobs = () => {
   // Fetch initial profile skills and existing applications
   const initUserData = async () => {
     try {
-      const [appRes, profRes] = await Promise.allSettled([getApplications(), getProfile()]);
+      const [appRes, profRes, savedRes] = await Promise.allSettled([getApplications(), getProfile(), getSavedJobs()]);
+      if (savedRes.status === 'fulfilled') setSavedIds(new Set(savedRes.value.jobs.map((job) => job.id)));
       if (appRes.status === 'fulfilled') {
         const apps = appRes.value.applications || appRes.value || [];
         const ids = new Set(apps.map((a) => a.job_id || a.id));
@@ -66,7 +75,10 @@ const Jobs = () => {
   const loadJobsList = async () => {
     setLoading(true);
     try {
-      if (viewMode === 'recommended') {
+      if (savedOnly) {
+        const res = await getSavedJobs();
+        setJobs(res.jobs);
+      } else if (viewMode === 'recommended') {
         const res = await getRecommendations();
         const list = res.recommendations || res || [];
         setJobs(Array.isArray(list) ? list : []);
@@ -95,7 +107,7 @@ const Jobs = () => {
 
   useEffect(() => {
     loadJobsList();
-  }, [viewMode, selectedLocation, selectedJobType, selectedExpLevel]);
+  }, [viewMode, selectedLocation, selectedJobType, selectedExpLevel, savedOnly]);
 
   // Handle URL query parameter ?selected=<job_id>
   useEffect(() => {
@@ -174,6 +186,8 @@ const Jobs = () => {
 
   return (
     <div className="space-y-6 animate-fade-in pb-16">
+      <button type="button" className="btn-secondary text-sm" onClick={() => setSavedOnly(!savedOnly)}>{savedOnly ? 'Show jobs' : 'Show saved jobs'}</button>
+      {saveError && <p role="alert" className="text-red-400 text-sm">{saveError}</p>}
       {/* Header & Toggle */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-dark-800 pb-5">
         <div>
@@ -299,7 +313,7 @@ const Jobs = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {filteredJobs.map((job) => {
-            const score = Math.round(job.match_score || job.score || 85);
+            const score = job.match_score ?? job.score;
             const isApplied = appliedJobIds.has(job.id);
             const skills = parseSkillsList(job.required_skills);
 
@@ -311,6 +325,16 @@ const Jobs = () => {
                 className="glass-card-hover p-6 cursor-pointer flex flex-col justify-between group"
               >
                 <div>
+                  <button type="button" className="btn-secondary text-xs mb-3" onClick={async (event) => {
+                    event.stopPropagation();
+                    const save = !savedIds.has(job.id);
+                    try {
+                      await setJobSaved(job.id, save);
+                      setSavedIds((previous) => { const next = new Set(previous); if (save) next.add(job.id); else next.delete(job.id); return next; });
+                      if (savedOnly && !save) setJobs((previous) => previous.filter((item) => item.id !== job.id));
+                      setSaveError('');
+                    } catch { setSaveError('Could not update saved jobs. Please try again.'); }
+                  }}>{savedIds.has(job.id) ? 'Remove saved job' : 'Save job'}</button>
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div>
                       <h3 className="text-lg font-bold text-white group-hover:text-primary-300 transition-colors">
@@ -333,7 +357,7 @@ const Jobs = () => {
                       )}`}
                     >
                       <Sparkles className="w-3 h-3" />
-                      <span>{score}% Match</span>
+                      <span>{score == null ? 'Match unavailable' : `${Math.round(score)}% Match`}</span>
                     </div>
                   </div>
 
@@ -463,7 +487,7 @@ const Jobs = () => {
 
             {/* Match Score & Skill Gap Section */}
             {(() => {
-              const score = Math.round(selectedJob.match_score || selectedJob.score || 85);
+              const score = selectedJob.match_score ?? selectedJob.score;
               const { matched, missing } = getMatchedAndMissingSkills(selectedJob);
 
               return (
@@ -478,7 +502,7 @@ const Jobs = () => {
                         score
                       )}`}
                     >
-                      {score}% Profile Match
+                      {score == null ? 'Match unavailable' : `${Math.round(score)}% Profile Match`}
                     </div>
                   </div>
 
@@ -545,6 +569,26 @@ const Jobs = () => {
 
             {/* Application Section */}
             <div className="pt-6 border-t border-dark-800 space-y-4">
+              <div className="p-4 rounded-xl border border-dark-800 space-y-3">
+                <h3 className="font-bold text-white">Interview practice</h3>
+                <p className="text-sm text-dark-300">Describe a project that prepared you for the {selectedJob.title} role. What did you contribute, what challenge did you face, and what was the result?</p>
+                <textarea className="input-field text-sm" rows="4" value={practiceAnswer} onChange={(event) => setPracticeAnswer(event.target.value)} placeholder="Write your practice answer..." />
+                {practiceAnswer.trim() && <p className="text-xs text-dark-400">Review your answer: explain the situation, your specific actions, and a measurable result. Your answer stays on this page.</p>}
+              </div>
+              <button type="button" className="btn-secondary text-sm" onClick={async () => {
+                try { setAssistantResult(await getApplicationAssistant(selectedJob.id)); setAssistantError(''); }
+                catch { setAssistantError('Could not analyze your resume. Please try again.'); }
+              }}>Check resume for this job</button>
+              {assistantError && <p role="alert" className="text-red-400 text-sm">{assistantError}</p>}
+              {assistantResult && <div className="p-4 rounded-xl bg-dark-950 border border-dark-800 text-sm text-dark-300 space-y-2">
+                <p className="font-bold text-white">Resume keyword feedback</p>
+                <p>{assistantResult.skill_coverage == null ? 'Skill coverage unavailable.' : `Listed skills found in resume: ${assistantResult.skill_coverage}%`}</p>
+                <p>Found: {assistantResult.matched_skills.join(', ') || 'None'}</p>
+                <p>Not found: {assistantResult.missing_skills.join(', ') || 'None'}</p>
+                {assistantResult.suggestions.map((suggestion) => <p key={suggestion}>{suggestion}</p>)}
+                {!appliedJobIds.has(selectedJob.id) && <button type="button" className="btn-secondary text-xs" onClick={() => setCoverLetter(assistantResult.cover_letter)}>Use cover letter draft</button>}
+                <p className="text-xs">Review and personalize the draft before submitting.</p>
+              </div>}
               {appliedJobIds.has(selectedJob.id) ? (
                 <div className="p-4 rounded-xl bg-secondary-500/10 border border-secondary-500/30 text-secondary-300 text-sm flex items-center gap-2">
                   <CheckCircle2 className="w-5 h-5" />

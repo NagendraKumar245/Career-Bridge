@@ -109,6 +109,11 @@ export const getJob = async (id) => {
   return response.data;
 };
 
+export const getSavedJobs = async () => (await api.get('/jobs/saved')).data;
+export const setJobSaved = async (id, saved) => saved
+  ? (await api.put(`/jobs/${id}/saved`)).data
+  : (await api.delete(`/jobs/${id}/saved`)).data;
+
 export const applyToJob = async (id, cover_letter = '') => {
   const response = await api.post(`/jobs/${id}/apply`, { cover_letter });
   return response.data;
@@ -137,6 +142,8 @@ export const getCourses = async (skill = '') => {
   const response = await api.get(endpoint);
   return response.data;
 };
+
+export const getApplicationAssistant = async (id) => (await api.get(`/ai/application-assistant/${id}`)).data;
 
 // --- Admin APIs ---
 export const getStats = async () => {

@@ -15,6 +15,7 @@ import Jobs from './pages/Jobs';
 import Applications from './pages/Applications';
 import SkillAnalysis from './pages/SkillAnalysis';
 import AdminDashboard from './pages/AdminDashboard';
+import { PortfolioSettings, PublicPortfolio } from './pages/Portfolio';
 
 // Loading Spinner Component
 const PageLoader = () => (
@@ -71,6 +72,7 @@ function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/portfolio/:token" element={<PublicPortfolio />} />
 
           {/* Protected Routes wrapped in AppLayout */}
           <Route
@@ -85,6 +87,7 @@ function App() {
             <Route path="/jobs" element={<Jobs />} />
             <Route path="/applications" element={<Applications />} />
             <Route path="/skills" element={<SkillAnalysis />} />
+            <Route path="/portfolio" element={<PortfolioSettings />} />
             <Route
               path="/admin"
               element={

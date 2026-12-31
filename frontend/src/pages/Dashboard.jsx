@@ -13,7 +13,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { getRecommendations, getApplications, getProfile } from '../services/api';
+import api, { getRecommendations, getApplications, getProfile } from '../services/api';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -22,6 +22,7 @@ const Dashboard = () => {
   const [recommendations, setRecommendations] = useState([]);
   const [applications, setApplications] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [alerts, setAlerts] = useState([]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -54,6 +55,7 @@ const Dashboard = () => {
 
   useEffect(() => {
     fetchData();
+    api.get('/ai/alerts').then((response) => setAlerts(response.data.alerts || [])).catch(() => setAlerts([]));
   }, []);
 
   // Compute stats
@@ -120,6 +122,7 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-8">
+      <section className="glass-card p-5"><h2 className="text-lg font-bold text-white">New job alerts</h2><p className="text-sm text-dark-400">Recommended roles posted in the last seven days.</p>{alerts.length ? <ul className="mt-3 space-y-2">{alerts.slice(0, 5).map((job) => <li key={job.id}><Link className="text-primary-400" to={`/jobs?selected=${job.id}`}>{job.title} · {job.company}</Link></li>)}</ul> : <p className="text-sm text-dark-400 mt-2">No recent matches right now.</p>}</section>
       {/* Welcome Banner */}
       <div className="glass-card p-6 sm:p-8 bg-gradient-to-r from-primary-950/60 via-dark-900/80 to-dark-900/60 border-primary-500/30 relative overflow-hidden">
         <div className="absolute right-0 top-0 w-80 h-80 bg-primary-600/10 rounded-full blur-3xl pointer-events-none" />

@@ -39,12 +39,14 @@ def create_app(config_class=Config):
     from app.routes.jobs import jobs_bp
     from app.routes.admin import admin_bp
     from app.routes.ai import ai_bp
+    from app.routes.portfolio import portfolio_bp
 
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(student_bp, url_prefix='/api/student')
     app.register_blueprint(jobs_bp, url_prefix='/api/jobs')
     app.register_blueprint(admin_bp, url_prefix='/api/admin')
     app.register_blueprint(ai_bp, url_prefix='/api/ai')
+    app.register_blueprint(portfolio_bp, url_prefix='/api/portfolio')
 
     # Create tables automatically inside application context
     with app.app_context():

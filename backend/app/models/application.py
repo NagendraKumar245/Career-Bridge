@@ -1,6 +1,17 @@
 from datetime import datetime
 from app.extensions import db
 
+class ApplicationNote(db.Model):
+    __tablename__ = 'application_notes'
+    id = db.Column(db.Integer, primary_key=True)
+    application_id = db.Column(db.Integer, db.ForeignKey('applications.id'), nullable=False, index=True)
+    text = db.Column(db.Text, nullable=False)
+    reminder_date = db.Column(db.String(10))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    def to_dict(self):
+        return {'id': self.id, 'text': self.text, 'reminder_date': self.reminder_date, 'created_at': self.created_at.isoformat()}
+
 class Application(db.Model):
     __tablename__ = 'applications'
 

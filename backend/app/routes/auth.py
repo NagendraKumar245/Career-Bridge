@@ -26,7 +26,7 @@ def register():
     if len(password) < 6:
         return jsonify({'error': 'Password must be at least 6 characters long'}), 400
 
-    if role not in ['student', 'admin']:
+    if role not in ['student', 'employer']:
         role = 'student'
 
     if User.query.filter_by(email=email).first():

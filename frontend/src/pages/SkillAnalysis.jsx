@@ -48,6 +48,7 @@ const SkillAnalysis = () => {
   const [skillGapData, setSkillGapData] = useState(null);
   const [courses, setCourses] = useState([]);
   const [selectedSkillFilter, setSelectedSkillFilter] = useState('All');
+  const [completedSteps, setCompletedSteps] = useState({});
 
   const fetchSkillAnalytics = async () => {
     setLoading(true);
@@ -317,6 +318,21 @@ const SkillAnalysis = () => {
           </p>
         </div>
       </div>
+
+      <section className="glass-card p-6 space-y-4">
+        <h2 className="text-lg font-bold text-white">Your learning roadmap</h2>
+        <p className="text-sm text-dark-400">A suggested week for each skill most often missing from your recommended jobs. Progress lasts for this session.</p>
+        {Array.isArray(skillGapData) && skillGapData.length > 0 ? skillGapData.slice(0, 6).map((gap, index) => (
+          <div key={gap.skill_name} className="border border-dark-700 rounded-xl p-4 text-sm text-dark-300 space-y-2">
+            <p className="font-semibold text-white">Week {index + 1}: {gap.skill_name}</p>
+            <p>Appears in {gap.frequency} recommended {gap.frequency === 1 ? 'job' : 'jobs'}. Study the basics, build a small project, and describe what you learned.</p>
+            {['Study a resource', 'Build a small project', 'Add evidence to your profile'].map((step) => {
+              const key = `${gap.skill_name}:${step}`;
+              return <label key={key} className="flex gap-2 items-center"><input type="checkbox" checked={!!completedSteps[key]} onChange={(event) => setCompletedSteps((previous) => ({ ...previous, [key]: event.target.checked }))} />{step}</label>;
+            })}
+          </div>
+        )) : <p className="text-sm text-dark-400">Add skills to your profile and explore recommended jobs to create a roadmap.</p>}
+      </section>
 
       {/* TOP: Overall Skill Profile & Radar Chart */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -12,13 +12,26 @@ import {
   ArrowRight,
   Filter
 } from 'lucide-react';
-import { getApplications } from '../services/api';
+import api, { getApplications } from '../services/api';
 
 const Applications = () => {
   const [loading, setLoading] = useState(true);
   const [applications, setApplications] = useState([]);
   const [activeTab, setActiveTab] = useState('All');
   const [searchFilter, setSearchFilter] = useState('');
+  const [selectedApplication, setSelectedApplication] = useState(null);
+  const [notes, setNotes] = useState([]);
+  const [note, setNote] = useState('');
+  const [reminder, setReminder] = useState('');
+  const [noteError, setNoteError] = useState('');
+
+  const openNotes = async (application) => {
+    setSelectedApplication(application);
+    setNotes([]);
+    setNoteError('');
+    try { setNotes((await api.get(`/jobs/applications/${application.id}/notes`)).data.notes); }
+    catch { setNoteError('Could not load notes.'); }
+  };
 
   const fetchApplicationsList = async () => {
     setLoading(true);
@@ -84,6 +97,15 @@ const Applications = () => {
 
   return (
     <div className="space-y-6 animate-fade-in pb-16">
+      {selectedApplication && <section className="glass-card p-6 space-y-3">
+        <div className="flex justify-between"><h2 className="font-bold text-white">Notes and reminders: {selectedApplication.job_title}</h2><button className="text-dark-300" onClick={() => setSelectedApplication(null)}>Close</button></div>
+        <p className="text-sm text-dark-400">Keep interview details, contacts and follow-up dates here. Reminders are shown in this timeline.</p>
+        <textarea className="input-field" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note or follow-up task" />
+        <label className="text-sm text-dark-300">Reminder date <input className="input-field" type="date" value={reminder} onChange={(event) => setReminder(event.target.value)} /></label>
+        <button className="btn-primary text-sm" onClick={async () => { try { const response = await api.post(`/jobs/applications/${selectedApplication.id}/notes`, { text: note, reminder_date: reminder }); setNotes(response.data.notes); setNote(''); setReminder(''); setNoteError(''); } catch (error) { setNoteError(error.response?.data?.error || 'Could not save note.'); } }}>Add note</button>
+        {noteError && <p role="alert" className="text-red-400">{noteError}</p>}
+        {notes.map((item) => <div key={item.id} className="border-t border-dark-700 pt-2 text-sm text-dark-300"><p>{item.text}</p><p className="text-xs text-dark-400">{new Date(item.created_at).toLocaleDateString()}{item.reminder_date && ` · Follow up: ${item.reminder_date}`}</p></div>)}
+      </section>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-dark-800 pb-5">
         <div>
@@ -182,7 +204,7 @@ const Applications = () => {
               </thead>
               <tbody className="divide-y divide-dark-800">
                 {filteredApplications.map((app, idx) => {
-                  const score = Math.round(app.match_score || 84);
+                  const score = app.match_score == null ? null : Math.round(app.match_score);
                   return (
                     <tr
                       key={app.id || idx}
@@ -229,13 +251,14 @@ const Applications = () => {
                               : 'score-low'
                           }`}
                         >
-                          {score}%
+                          {score == null ? 'Unavailable' : `${score}%`}
                         </span>
                       </td>
 
                       <td className="table-cell">{getStatusBadge(app.status || 'Applied')}</td>
 
                       <td className="table-cell text-right">
+                        <button type="button" className="text-xs text-primary-400 mr-4" onClick={() => openNotes(app)}>Notes</button>
                         <Link
                           to={`/jobs?selected=${app.job_id || app.id}`}
                           id={`app-view-job-link-${app.id || idx}`}

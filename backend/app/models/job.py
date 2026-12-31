@@ -1,6 +1,11 @@
 from datetime import datetime
 from app.extensions import db
 
+class SavedJob(db.Model):
+    __tablename__ = 'saved_jobs'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), primary_key=True)
+    job_id = db.Column(db.Integer, db.ForeignKey('jobs.id'), primary_key=True)
+
 class Job(db.Model):
     __tablename__ = 'jobs'
 
